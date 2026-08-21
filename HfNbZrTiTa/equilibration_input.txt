@@ -1,0 +1,45 @@
+######################################
+# VARIABLES
+variable nEq_iter equal 100000
+variable atom_file string final.lmp
+
+######################################
+# INITIALIZATION
+units metal
+dimension 3
+boundary p p p
+atom_style atomic
+read_data ${atom_file}
+
+######################################
+# define interatomic potential---- Order of the elements follows the exact order in the atomic file
+pair_style eam/alloy
+pair_coeff * * HfNbZrTiTa.eam.alloy Zr Hf Ti Nb Ta
+
+
+######################################
+# Minimization with box relaxation to clear overlaps and adjust box size
+print "Starting energy minimization with box relaxation..."
+# Fix to let the cell dimensions expand/contract to reach 0 bar pressure
+fix relax_box all box/relax iso 0.0
+minimize 1.0e-6 1.0e-8 10000 100000
+unfix relax_box
+
+
+######################################
+# equilibration setup
+reset_timestep 0
+timestep 0.001
+velocity all create 300 12345 mom yes rot no
+fix relax all npt temp 300 300 0.1 iso 0 0 1 drag 1 
+
+# thermo output
+thermo 400
+thermo_style custom step lx ly lz press pxx pyy pzz pe temp vol etotal ke
+
+# Run equilibration
+run ${nEq_iter}
+unfix relax
+
+write_restart   equil.restart
+write_data      equilibrated.lmp
